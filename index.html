@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>기름값 계산기 · 주유비·왕복 기름값·출퇴근 유류비 (2026 오피넷 유가)</title>
+<meta name="description" content="거리와 연비로 기름값을 바로 계산합니다. 왕복·인원별 N분의 1, 한 달 출퇴근 유류비, 5만원 넣으면 몇 L·몇 km, 가득 주유법 실연비까지. 기본 유가는 오피넷 전국 평균.">
+<link rel="canonical" href="https://kyoobaeklee.github.io/fuel-calc/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="기름값 계산기 — 주유비·왕복·출퇴근·실연비">
+<meta property="og:description" content="서울~부산 400km 기름값은? 거리·연비·유가로 주유비, 1인당 금액, 월 출퇴근 유류비, 실연비를 한 번에.">
+<meta property="og:url" content="https://kyoobaeklee.github.io/fuel-calc/">
+<meta property="og:locale" content="ko_KR">
+<style>
+  :root { --c:#1f6feb; --bg:#f6f8fa; --warn:#cf222e; --ok:#1a7f37; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; background:var(--bg); color:#1f2328; line-height:1.6; }
+  main { max-width:640px; margin:0 auto; padding:16px; }
+  h1 { font-size:1.4rem; margin:8px 0 4px; }
+  h2 { font-size:1.15rem; margin-top:32px; }
+  h3 { font-size:1rem; margin:16px 0 4px; }
+  .card { background:#fff; border:1px solid #d0d7de; border-radius:12px; padding:16px; margin:16px 0; }
+  label { display:block; font-weight:600; margin:12px 0 4px; }
+  input, select { width:100%; font-size:1.1rem; padding:9px; border:1px solid #d0d7de; border-radius:8px; background:#fff; }
+  .row { display:flex; gap:8px; } .row > div { flex:1; min-width:0; }
+  table { width:100%; border-collapse:collapse; margin-top:12px; }
+  td, th { padding:8px 4px; border-bottom:1px solid #eaeef2; text-align:left; }
+  td:last-child, th:last-child { text-align:right; font-weight:600; }
+  tr.big td { font-size:1.2rem; color:var(--c); }
+  .sub { color:#59636e; font-size:.9rem; }
+  .scroll { max-height:340px; overflow:auto; }
+  .src { background:#fff8e1; border:1px solid #f0d58c; border-radius:12px; padding:12px 16px; font-size:.9rem; }
+  .pr { display:flex; align-items:center; gap:6px; } .pr input { text-align:center; } .pr span { font-weight:700; }
+  footer { color:#59636e; font-size:.85rem; margin:32px 0; }
+</style>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9707890119479925" crossorigin="anonymous"></script>
+</head>
+<body>
+<main>
+<h1>기름값 계산기 (주유비·출퇴근 유류비·실연비)</h1>
+<p class="sub">거리 ÷ 연비 × 리터당 가격으로 기름값을 구합니다. 기본 유가는 오피넷 <span id="asof"></span> 전국 주유소 평균이고, 내 동네 가격으로 바꿔 넣으면 바로 다시 계산합니다.</p>
+
+<section class="card" aria-label="공통 입력">
+  <div class="row">
+    <div><label for="fuel">유종</label><select id="fuel"><option value="gasoline">휘발유</option><option value="diesel">경유</option><option value="lpg">LPG(직접 입력)</option></select></div>
+    <div><label for="price">리터당 가격(원)</label><input id="price" type="number" min="0" step="0.1" inputmode="decimal"></div>
+  </div>
+  <label for="eff">연비 (km/L)</label>
+  <input id="eff" type="number" min="0" step="0.1" value="12" inputmode="decimal">
+</section>
+
+<section class="card" aria-label="주행 기름값">
+  <h2 style="margin-top:0">1. 이번 주행 기름값</h2>
+  <div class="row">
+    <div><label for="km">편도 거리(km)</label><input id="km" type="number" min="0" step="1" value="400" inputmode="decimal"></div>
+    <div><label for="ppl">나눌 인원(명)</label><input id="ppl" type="number" min="1" step="1" value="1" inputmode="numeric"></div>
+  </div>
+  <label style="font-weight:400"><input id="rt" type="checkbox" style="width:24px;height:24px;vertical-align:middle"> 왕복으로 계산</label>
+  <table id="out1"></table>
+</section>
+
+<section class="card" aria-label="출퇴근 유류비">
+  <h2 style="margin-top:0">2. 한 달 출퇴근 유류비</h2>
+  <div class="row">
+    <div><label for="cw">집~회사 편도(km)</label><input id="cw" type="number" min="0" step="0.1" value="20" inputmode="decimal"></div>
+    <div><label for="cd">한 달 출근일</label><input id="cd" type="number" min="0" step="1" value="22" inputmode="numeric"></div>
+  </div>
+  <table id="out2"></table>
+</section>
+
+<section class="card" aria-label="금액과 리터 환산">
+  <h2 style="margin-top:0">3. 얼마 넣으면 몇 L·몇 km?</h2>
+  <div class="row">
+    <div><label for="won">주유 금액(원)</label><input id="won" type="number" min="0" step="10000" value="50000" inputmode="numeric"></div>
+    <div><label for="lit">또는 주유량(L)</label><input id="lit" type="number" min="0" step="1" value="40" inputmode="decimal"></div>
+  </div>
+  <table id="out3"></table>
+</section>
+
+<section class="card" aria-label="실연비 계산">
+  <h2 style="margin-top:0">4. 내 차 실연비 (가득 주유법)</h2>
+  <div class="row">
+    <div><label for="gk">지난 가득 주유 뒤 달린 거리(km)</label><input id="gk" type="number" min="0" step="1" value="520" inputmode="decimal"></div>
+    <div><label for="gl">이번에 가득 채운 양(L)</label><input id="gl" type="number" min="0" step="0.01" value="40" inputmode="decimal"></div>
+  </div>
+  <table id="out4"></table>
+  <p class="sub" style="margin:8px 0 0"><button id="use" type="button" style="font-size:1rem;padding:6px 12px">이 실연비를 위 계산에 쓰기</button></p>
+</section>
+
+<article>
+<h2>기름값 계산 공식</h2>
+<p>필요한 기름(L) = 주행 거리(km) ÷ 연비(km/L), 기름값 = 필요한 기름 × 리터당 가격입니다. 같은 식을 줄이면 <b>기름값 = 거리 × (리터당 가격 ÷ 연비)</b>이고, 괄호 안이 1km 달릴 때 드는 돈(km당 연료비)입니다. 휘발유 1,854.1원에 연비 12km/L면 1km에 약 154.5원, 연비가 15km/L로 좋아지면 약 123.6원으로 내려갑니다. 계산기는 리터 수는 소수 둘째 자리까지 보여 주고 금액은 원 단위에서 반올림합니다. 여럿이 나눌 때 1인당 금액은 원 단위로 <b>올림</b>해서, 모두 걷었을 때 실제 기름값보다 모자라지 않게 했습니다(남는 돈은 인원수보다 적은 몇 원).</p>
+
+<h2>예시로 보는 기름값</h2>
+<table>
+<tr><th>상황</th><th>계산</th><th>기름값</th></tr>
+<tr><td>서울~부산 편도 약 400km, 연비 12, 휘발유 1,854.1원</td><td>400 ÷ 12 = 33.33L</td><td>61,803원</td></tr>
+<tr><td>같은 길 왕복, 4명이 나눔</td><td>800km, 66.67L</td><td>123,607원 · 1인 30,902원</td></tr>
+<tr><td>출퇴근 편도 20km, 한 달 22일</td><td>880km ÷ 12 = 73.33L</td><td>월 135,967원 · 연 1,631,604원</td></tr>
+<tr><td>휘발유 5만원 주유, 연비 12</td><td>50,000 ÷ 1,854.1 = 26.97L</td><td>약 324km 주행</td></tr>
+<tr><td>경유 40L 주유, 1,841.1원</td><td>40 × 1,841.1</td><td>73,644원</td></tr>
+</table>
+<p class="sub">거리는 지도 앱의 경로 거리를 넣으세요. 고속도로 통행료와 주차비는 기름값에 들어 있지 않습니다.</p>
+
+<h2>연비는 어떤 값을 넣어야 하나요?</h2>
+<p>차 문이나 자동차 등록 정보에 적힌 <b>표시연비(공인연비)</b>는 정해진 시험 조건에서 잰 값이라, 실제 도로에서는 운전 습관, 막히는 정도, 짐 무게, 겨울철 히터·예열 등에 따라 보통 그보다 낮게 나옵니다. 도심 위주면 도심연비, 고속도로 위주면 고속도로연비를 넣는 편이 실제에 가깝고, 가장 정확한 값은 내 차로 직접 잰 실연비입니다. 계기판의 평균 연비 표시는 차마다 계산 방식이 달라 실제보다 높게 나오는 경우가 있어, 가득 주유법으로 한 번 재 보는 것을 권합니다.</p>
+
+<h2>가득 주유법으로 실연비 재는 법</h2>
+<p>① 기름을 가득 채우고(주유기가 자동으로 멈출 때까지) 주행거리계 트립을 0으로 맞춥니다. ② 평소처럼 달립니다. ③ 다시 가득 채운 뒤 <b>트립 거리 ÷ 이번에 들어간 리터</b>를 계산하면 그 구간의 실연비입니다. 520km를 달린 뒤 40L가 들어갔다면 13km/L, 100km에 7.69L를 쓴 셈입니다. 같은 주유소·같은 주유기에서 재면 오차가 줄고, 두세 번 재서 평균을 내면 더 믿을 만합니다. 4번 계산기에서 구한 값을 버튼 하나로 위 계산에 바로 넣을 수 있습니다.</p>
+
+<h2>자주 묻는 질문</h2>
+<h3>기본 유가는 어디서 가져온 값인가요?</h3>
+<p>한국석유공사 유가정보서비스 <a href="https://www.opinet.co.kr/" rel="noopener">오피넷</a>의 주간 전국 주유소 평균 판매가격(<span class="asof2"></span>, 휘발유 1,854.1원·경유 1,841.1원)입니다. 유가는 매주 바뀌고 지역·주유소마다 차이가 크니, 오피넷에서 내 주변 주유소 가격을 확인해 입력칸에 넣으면 그 값으로 계산합니다. LPG는 확인한 공식 평균값이 없어 직접 입력하도록 비워 두었습니다.</p>
+<h3>여럿이 기름값 N빵할 때 1인당 금액이 왜 딱 나눠떨어지지 않나요?</h3>
+<p>총액을 인원으로 나눈 값을 원 단위로 올림하기 때문입니다. 123,607원을 4명이 나누면 30,901.75원이라 30,902원씩 걷고, 합계 123,608원으로 1원이 남습니다. 내림하면 기름값이 모자라므로 올림을 택했습니다. 정확히 합계를 맞춰 나누고 싶다면 <a href="/ratio-calc/">비율 계산기</a>의 '비율대로 나누기'를 쓰세요.</p>
+<h3>경유차와 휘발유차, 어느 쪽이 기름값이 덜 드나요?</h3>
+<p>리터당 가격만으로는 알 수 없고 <b>km당 연료비(가격 ÷ 연비)</b>로 비교해야 합니다. 예를 들어 휘발유 1,854.1원·연비 12면 km당 약 154.5원, 경유 1,841.1원·연비 15면 약 122.7원입니다. 1번 계산기 결과의 'km당 연료비' 줄로 두 차를 비교해 보세요.</p>
+<h3>출퇴근 유류비는 연말정산에서 공제되나요?</h3>
+<p>근로자 본인의 출퇴근 기름값은 연말정산 공제 항목이 아닙니다. 다만 회사가 주는 자가운전보조금은 요건을 갖추면 월 20만원까지 비과세입니다(소득세법 시행령 제12조). 세금 계산은 <a href="/yearend-calc/">연말정산 계산기</a>를 참고하세요.</p>
+<h3>전기차 충전비도 계산할 수 있나요?</h3>
+<p>같은 원리로 됩니다. 연비 칸에 전비(km/kWh)를, 가격 칸에 kWh당 충전 요금을 넣으면 '리터'를 'kWh'로 읽으면 됩니다. 집에서 충전하는 전기요금 누진 계산은 <a href="/elec-calc/">전기요금 계산기</a>가 더 정확합니다.</p>
+
+<div class="src"><b>기준 (확인일 2026-12-08)</b><br>
+· 기본 유가: 한국석유공사 오피넷 <span class="asof2"></span> 전국 주유소 평균 판매가격 — 휘발유 1,854.1원/L, 경유 1,841.1원/L (<a href="https://www.koreancenter.or.kr/news/articleView.html?idxno=1446210" rel="noopener">2026-11-28 보도</a>). 유가는 매주 바뀌므로 실제 주유 가격을 넣어 계산하세요.<br>
+· 계산식(거리 ÷ 연비 × 가격)은 해마다 바뀌지 않습니다. 금액은 원 단위 반올림, 1인당은 원 단위 올림.<br>
+· 자가운전보조금 비과세 월 20만원: 소득세법 시행령 제12조.<br>
+· 계산 로직은 공개 파일 <a href="fuel.js">fuel.js</a>에 있고, 위 예시값과 무작위 1만 회 검사를 자체검사로 돌린 뒤 배포했습니다.</div>
+</article>
+
+<!-- tool-nav -->
+<nav aria-label="무료 계산기 전체" style="margin:28px 0 0;padding:14px 16px;border-top:1px solid #d0d7de;font-size:.92rem;line-height:1.9"><b>무료 계산기 전체</b><br><a href="/alba-calc/">주휴수당·알바 월급 계산기</a> · <a href="/salary-calc/">연봉 실수령액 계산기</a> · <a href="/severance-calc/">퇴직금 계산기</a> · <a href="/leave-calc/">연차 계산기</a> · <a href="/wage-calc/">통상임금 계산기(연장·야간·휴일수당)</a> · <a href="/savings-calc/">예금·적금 이자 계산기</a> · <a href="/pyeong-calc/">평수 계산기</a> · <a href="/calculator/">계산기(일반·공학용)</a> · <a href="/percent-calc/">퍼센트 계산기</a> · <a href="/ratio-calc/">비율 계산기</a> · <a href="/char-count/">글자수 세기</a> · <a href="/typing/">타자연습(타수 측정)</a> · <a href="/reaction-test/">반응속도 테스트</a> · <a href="/age-calc/">만 나이 계산기</a> · <a href="/brokerage-fee/">중개수수료(복비) 계산기</a> · <a href="/acquisition-tax/">취득세 계산기</a> · <a href="/gift-tax/">증여세 계산기</a> · <a href="/elec-calc/">전기요금 계산기</a> · <a href="/date-calc/">날짜·D-day·영업일 계산기</a> · <a href="/career-calc/">경력 계산기(재직기간 합산)</a> · <a href="/time-calc/">시간·근무시간 계산기</a> · <a href="/world-time/">세계시간·시차 계산기</a> · <a href="/exchange-calc/">환율 계산기</a> · <a href="/lunar-calc/">음력 양력 변환기</a> · <a href="/tti-calc/">띠 계산기(2027 띠별 나이표)</a> · <a href="/loan-calc/">대출 이자 계산기</a> · <a href="/prepay-calc/">중도상환수수료 계산기</a> · <a href="/dsr-calc/">DSR·주담대 한도 계산기</a> · <a href="/installment-calc/">할부 계산기</a> · <a href="/stock-avg/">물타기·평단가 계산기</a> · <a href="/stock-return/">주식 수익률 계산기</a> · <a href="/vat-calc/">부가세 계산기</a> · <a href="/discharge-calc/">전역일 계산기</a> · <a href="/bmi-calc/">BMI·비만도 계산기</a> · <a href="/bmr-calc/">기초대사량 계산기</a> · <a href="/ovulation-calc/">배란일·임신 주수 계산기</a> · <a href="/car-tax/">자동차세 계산기</a> · <a href="/yearend-calc/">연말정산 계산기</a> · <a href="/insurance-calc/">4대보험 계산기</a> · <a href="/parental-leave/">육아휴직·출산휴가 급여 계산기</a> · <a href="/freelance-tax/">3.3% 계산기(프리랜서 원천징수)</a> · <a href="/gpa-calc/">학점 계산기</a> · <a href="/ladder-game/">사다리타기</a> · <a href="/spin-wheel/">돌림판 돌리기</a> · <a href="/draw-lots/">제비뽑기·당첨자 추첨</a> · <a href="/unit-convert/">단위 변환기</a> · <a href="/roman-numeral/">로마숫자 변환기</a> · <a href="/prime-factor/">소인수분해·최대공약수·최소공배수 계산기</a> · <a href="/timer/">타이머·스톱워치</a> · <a href="/qr-code/">QR코드 만들기</a> · <a href="/image-compress/">사진 용량 줄이기</a> · <a href="/compound-calc/">복리 계산기</a> · <a href="/">계산기 모음 홈</a></nav>
+<!-- /tool-nav -->
+<footer>
+  이 계산기는 참고용입니다. 실제 주유비는 주유소 가격, 운전 습관, 도로 사정에 따라 달라집니다. 입력한 값은 브라우저 안에서만 계산하고 어디에도 저장·전송하지 않습니다.
+</footer>
+</main>
+<img src="https://hits.sh/kyoobaeklee.github.io/fuel-calc.svg" alt="" width="1" height="1" style="position:absolute;left:-9999px">
+<script src="fuel.js"></script>
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var W = function (x) { return Math.round(x).toLocaleString('ko-KR') + '원'; };
+var D = function (x, k) { return Number(x.toFixed(k)).toLocaleString('ko-KR', { maximumFractionDigits: k }); };
+function put(id, rows) { $(id).innerHTML = rows.map(function (r) { return '<tr' + (r[2] ? ' class="big"' : '') + '><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>'; }).join(''); }
+var MSG = [['거리·연비·리터당 가격을 0보다 큰 수로 넣어 주세요', '']];
+function setPrice() { var p = PRICES[$('fuel').value]; $('price').value = p === null ? '' : p; $('price').placeholder = p === null ? '오피넷에서 확인 후 입력' : ''; }
+function render() {
+  var price = +$('price').value, eff = +$('eff').value;
+  var t = trip(+$('km').value, eff, price, $('rt').checked, +$('ppl').value);
+  put('out1', t ? [['기름값', W(t.cost), 1], ['필요한 기름', D(t.liters, 2) + 'L (' + D(t.dist, 1) + 'km)']].concat(t.people > 1 ? [['1인당 (' + t.people + '명, 원 단위 올림)', W(t.perPerson), 1]] : []).concat([['km당 연료비', D(t.perKm, 1) + '원']]) : MSG);
+  var c = commute(+$('cw').value, +$('cd').value, eff, price);
+  put('out2', c ? [['한 달 유류비', W(c.month), 1], ['한 달 주행', D(c.dist, 1) + 'km · ' + D(c.liters, 2) + 'L'], ['1년(12개월)', W(c.year)]] : MSG);
+  var m = byMoney(+$('won').value, price, eff), L = byLiters(+$('lit').value, price), r3 = [];
+  if (m) r3.push([W(+$('won').value) + ' 넣으면', D(m.liters, 2) + 'L' + (m.km !== null ? ' · 약 ' + D(m.km, 0) + 'km' : ''), 1]);
+  if (L !== null) r3.push([D(+$('lit').value, 2) + 'L 넣으면', W(L), 1]);
+  put('out3', r3.length ? r3 : [['리터당 가격과 금액(또는 리터)을 넣어 주세요', '']]);
+  var g = mileage(+$('gk').value, +$('gl').value);
+  put('out4', g ? [['실연비', D(g.eff, 2) + 'km/L', 1], ['100km당', D(g.per100, 2) + 'L']] : [['거리와 주유량을 0보다 큰 수로 넣어 주세요', '']]);
+  $('use').disabled = !g;
+}
+$('asof').textContent = PRICES.asOf; [].forEach.call(document.querySelectorAll('.asof2'), function (e) { e.textContent = PRICES.asOf; });
+$('fuel').addEventListener('change', function () { setPrice(); render(); });
+$('use').addEventListener('click', function () { var g = mileage(+$('gk').value, +$('gl').value); if (g) { $('eff').value = g.eff.toFixed(2); render(); } });
+document.querySelector('main').addEventListener('input', render);
+setPrice(); render();
+</script>
+<p style="text-align:center;font-size:.85rem;color:#666;margin:32px 0 16px"><a href="/about.html">사이트 소개·문의</a> · <a href="/privacy.html">개인정보처리방침</a></p>
+</body>
+</html>
